@@ -1016,6 +1016,19 @@ dialog::backdrop {
   border-color: #944623;
 }
 
+.card:not(.flipped) .card-face.day:active {
+  transform: rotateY(0deg) translateZ(1px) scale(0.95);
+  -webkit-transform: rotateY(0deg) translateZ(1px) scale(0.95);
+}
+
+.card:not(.flipped) .card-face.day.selected-day {
+  transform: rotateY(0deg) translateZ(1px) scale(1.35);
+  -webkit-transform: rotateY(0deg) translateZ(1px) scale(1.35);
+  border-color: var(--gold-accent);
+  box-shadow: 0 0.5rem 1.2rem rgba(0, 0, 0, 0.5), 0 0 0.9rem rgba(230, 160, 60, 0.65);
+  z-index: 80;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .card:not(.flipped) .card-face.day:hover {
     transform: rotateY(0deg) translateZ(1px) scale(1.55);
@@ -1024,18 +1037,6 @@ dialog::backdrop {
     border-color: var(--gold-accent);
     z-index: 80;
   }
-}
-
-.card:not(.flipped) .card-face.day:active {
-  transform: rotateY(0deg) translateZ(1px) scale(0.95);
-  -webkit-transform: rotateY(0deg) translateZ(1px) scale(0.95);
-}
-
-.card-face.day.selected-day:not(.today) {
-  border-color: var(--gold-accent);
-  box-shadow:
-    0 0 0 0.15rem var(--gold-accent),
-    0 0.3rem 0.8rem rgba(223, 168, 81, 0.55);
 }
 
 /* Day Number & Lunar Subtitle Typography + Contrast Protection */
@@ -1115,6 +1116,14 @@ dialog::backdrop {
   overflow: hidden;
   isolation: isolate;
   animation: breathing-glow 3s ease-in-out infinite;
+}
+
+.card:not(.flipped) .card-face.day.today.selected-day {
+  transform: rotateY(0deg) translateZ(1px) scale(1.35);
+  -webkit-transform: rotateY(0deg) translateZ(1px) scale(1.35);
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: 0 0.5rem 1.3rem rgba(0, 0, 0, 0.5), 0 0 1.1rem rgba(255, 140, 80, 0.65);
 }
 
 @media (hover: hover) and (pointer: fine) {

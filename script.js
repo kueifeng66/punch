@@ -1079,6 +1079,9 @@ function showDayTooltip(dateKey, y, m, d) {
 
 function clearDaySelection() {
   state.selectedDayInfo = null;
+  document.querySelectorAll('#calendar .card.active-card').forEach((el) => {
+    el.classList.remove('active-card');
+  });
   document.querySelectorAll('#calendar .card-face.day.selected-day').forEach((el) => {
     el.classList.remove('selected-day');
   });
@@ -1088,11 +1091,17 @@ function clearDaySelection() {
 
 function selectDayForTooltip(dateKey, y, m, d) {
   state.selectedDayInfo = { dateKey, y, m, d };
+  document.querySelectorAll('#calendar .card.active-card').forEach((el) => {
+    el.classList.remove('active-card');
+  });
   document.querySelectorAll('#calendar .card-face.day.selected-day').forEach((el) => {
     el.classList.remove('selected-day');
   });
-  const targetFace = document.querySelector(`#calendar .card[data-date-key="${dateKey}"] .card-face.day`);
-  targetFace?.classList.add('selected-day');
+  const targetCard = document.querySelector(`#calendar .card[data-date-key="${dateKey}"]`);
+  if (targetCard) {
+    targetCard.classList.add('active-card');
+    targetCard.querySelector('.card-face.day')?.classList.add('selected-day');
+  }
   highlightWeekdayForDate(d, m, y);
   showDayTooltip(dateKey, y, m, d);
 }

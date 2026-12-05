@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <link href="styles.css" rel="stylesheet">
+  <link href="styles.css?v=4" rel="stylesheet">
   <title>Clock-In / Clock-Out Calendar</title>
-  <script defer src="script.js"></script>
+  <script defer src="script.js?v=4"></script>
 </head>
 <body>
   <main class="app-layout">
@@ -70,6 +70,24 @@
 
   <div id="tooltip" class="tooltip" role="status" aria-live="polite"></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- WebKit-safe centered 3D flip stage for viewing full YYYY-MM-DD HH:MM:SS punch logs -->
+  <div id="cardOverlay" class="overlay"></div>
+  <div id="flipStage" class="flip-stage" hidden>
+    <div id="flipStageInner" class="flip-stage-inner">
+      <div id="flipFrontFace" class="flip-stage-face flip-stage-front" aria-hidden="true"></div>
+      <div id="flipBackFace" class="flip-stage-face flip-stage-back" role="region" aria-labelledby="flipBackTitle">
+        <div class="flip-back-shell">
+          <div class="back-header">
+            <span id="flipBackTitle" class="back-date-title"></span>
+            <button type="button" id="flipBackCloseBtn" class="back-close-btn" aria-label="Close punch record card">×</button>
+          </div>
+          <div id="flipRecordsBody" class="punch-records-body"></div>
+          <div class="back-footer">Double-tap / double-click or tap outside to flip back</div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Native modal dialog asking whether user wants to Punch In or Punch Out -->
   <dialog id="punchDialog" class="punch-dialog" closedby="any" aria-labelledby="punchDialogTitle">

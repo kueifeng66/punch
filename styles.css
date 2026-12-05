@@ -1031,6 +1031,13 @@ dialog::backdrop {
   -webkit-transform: rotateY(0deg) translateZ(1px) scale(0.95);
 }
 
+.card-face.day.selected-day:not(.today) {
+  border-color: var(--gold-accent);
+  box-shadow:
+    0 0 0 0.15rem var(--gold-accent),
+    0 0.3rem 0.8rem rgba(223, 168, 81, 0.55);
+}
+
 /* Day Number & Lunar Subtitle Typography + Contrast Protection */
 .day-num {
   position: relative;
@@ -1187,13 +1194,117 @@ dialog::backdrop {
 }
 
 /* ==========================================================================
-   BACK OF CALENDAR CARD (RECORDED PUNCH INFORMATION)
+   WEBKIT-SAFE 3D FLIP STAGE & CARD BACK (RECORDED PUNCH INFORMATION)
    ========================================================================== */
 
-.card-face.back {
-  transform: rotateY(180deg) translateZ(1px);
-  -webkit-transform: rotateY(180deg) translateZ(1px);
+.flip-stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 250;
   pointer-events: none;
+  perspective: 1200px;
+  -webkit-perspective: 1200px;
+}
+
+.flip-stage[hidden] {
+  display: none;
+}
+
+.flip-stage-inner {
+  width: min(32rem, 90vw);
+  height: min(26rem, 74vh);
+  height: min(26rem, 74dvh);
+  position: relative;
+  pointer-events: auto;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transform: rotateY(0deg) scale(0.84);
+  -webkit-transform: rotateY(0deg) scale(0.84);
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.flip-stage.is-flipped .flip-stage-inner {
+  transform: rotateY(180deg) scale(1);
+  -webkit-transform: rotateY(180deg) scale(1);
+}
+
+.flip-stage-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 0.9rem;
+}
+
+.flip-stage-front {
+  --upper-fill: #ffffff;
+  --lower-fill: #ffffff;
+  transform: rotateY(0deg) translateZ(2px);
+  -webkit-transform: rotateY(0deg) translateZ(2px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 0.2rem solid var(--wood-border);
+  background-color: #ffffff;
+  background-image: linear-gradient(
+    to bottom,
+    var(--upper-fill) 0%,
+    var(--upper-fill) 50%,
+    var(--lower-fill) 50%,
+    var(--lower-fill) 100%
+  );
+  box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  transition: visibility 0s linear 0.08s;
+}
+
+.flip-stage-front.upper-in {
+  --upper-fill: var(--punch-in-color);
+}
+
+.flip-stage-front.upper-out {
+  --upper-fill: var(--punch-out-color);
+}
+
+.flip-stage-front.lower-in {
+  --lower-fill: var(--punch-in-color);
+}
+
+.flip-stage-front.lower-out {
+  --lower-fill: var(--punch-out-color);
+}
+
+.flip-stage.is-flipped .flip-stage-front {
+  visibility: hidden;
+}
+
+.flip-front-day {
+  font-size: 5.2rem;
+  font-weight: 900;
+  color: #161616;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px rgba(255, 255, 255, 0.94);
+}
+
+.flip-stage-back {
+  transform: rotateY(180deg) translateZ(2px);
+  -webkit-transform: rotateY(180deg) translateZ(2px);
+  touch-action: manipulation;
+}
+
+/* Keep overflow:hidden on a 2D child so iOS Safari WebKit never culls the 3D backface */
+.flip-back-shell {
+  width: 100%;
+  height: 100%;
   background: linear-gradient(165deg var(--in-oklab), #fffdf9 0%, #f8efe0 100%);
   border: 0.2rem solid var(--wood-border);
   border-radius: 0.9rem;
@@ -1203,12 +1314,7 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   color: #241208;
-  cursor: default;
-  touch-action: manipulation;
-}
-
-.card.flipped .card-face.back {
-  pointer-events: auto;
+  overflow: hidden;
 }
 
 .back-header {
@@ -1568,9 +1674,42 @@ dialog::backdrop {
     grid-template-columns: 1fr;
   }
 
-  .tooltip,
   .ui {
     display: none !important;
+  }
+
+  .tooltip {
+    max-width: 96vw;
+    padding: 0.55rem 0.85rem;
+    border-color: var(--gold-accent);
+    box-shadow: 0 0.6rem 1.8rem rgba(0, 0, 0, 0.72), 0 0 1rem rgba(223, 168, 81, 0.3);
+  }
+
+  .tooltip-header-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-bottom: 0.2rem;
+  }
+
+  .tooltip-day {
+    margin-bottom: 0;
+    font-size: 1.3rem;
+  }
+
+  .tooltip-status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    white-space: normal;
+    font-size: 1.2rem;
+  }
+
+  .tooltip-hint {
+    margin-top: 0.15rem;
+    font-size: 0.98rem;
   }
 
   .toast {

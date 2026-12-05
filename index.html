@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="styles.css" rel="stylesheet">
+  <title>Clock-In / Clock-Out Calendar</title>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <main class="app-layout">
+    <h1 class="sr-only">Clock-In and Clock-Out Monthly Calendar</h1>
+
+    <aside class="picker-container" aria-label="Calendar controls and punch actions">
+      <div class="display">
+        <div class="month-picker-controls">
+          <div class="ios-wheel-picker" id="iosMonthWheelPicker" aria-label="Year and Month Picker">
+            <div class="ios-picker-highlight"></div>
+            <div class="ios-picker-column" id="iosYearColumn" data-type="year" tabindex="0" role="spinbutton" aria-label="Select Year">
+              <div class="ios-picker-wheel" id="iosYearWheel"></div>
+            </div>
+            <div class="ios-picker-separator"></div>
+            <div class="ios-picker-column" id="iosMonthColumn" data-type="month" tabindex="0" role="spinbutton" aria-label="Select Month">
+              <div class="ios-picker-wheel" id="iosMonthWheel"></div>
+            </div>
+          </div>
+          <select id="yearSelect" class="sr-only" aria-label="Select Year" tabindex="-1"></select>
+          <select id="monthSelect" class="sr-only" aria-label="Select Month" tabindex="-1"></select>
+          <div class="month-nav-row">
+            <button type="button" id="prevMonthBtn" class="month-nav-btn" aria-label="Previous Month">◀</button>
+            <button type="button" id="currentMonthBtn" class="month-nav-btn today-btn" aria-label="Current Month">本月</button>
+            <button type="button" id="nextMonthBtn" class="month-nav-btn" aria-label="Next Month">▶</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="header"></div>
+
+      <div class="punch-panel" aria-label="Quick punch controls and color legend">
+        <div class="legend-card">
+          <div class="legend-title">Status Guide</div>
+          <div class="legend-item">
+            <span class="legend-swatch swatch-in" aria-hidden="true"></span>
+            <span class="legend-text">Punch In</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-swatch swatch-out" aria-hidden="true"></span>
+            <span class="legend-text">Punch Out</span>
+          </div>
+          <div class="legend-divider"></div>
+          <div class="legend-slot"><span>▲ Upper</span><span>&lt; 12:00</span></div>
+          <div class="legend-slot"><span>▼ Lower</span><span>≥ 12:00</span></div>
+        </div>
+
+        <button type="button" id="quickPunchInBtn" class="sidebar-punch-btn sidebar-in-btn">
+          <span class="btn-dot dot-in" aria-hidden="true"></span>
+          <span>Punch In</span>
+        </button>
+        <button type="button" id="quickPunchOutBtn" class="sidebar-punch-btn sidebar-out-btn">
+          <span class="btn-dot dot-out" aria-hidden="true"></span>
+          <span>Punch Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <section class="calendar-wrapper" aria-label="Monthly calendar">
+      <div id="calendar"></div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Native modal dialog asking whether user wants to Punch In or Punch Out -->
+  <dialog id="punchDialog" class="punch-dialog" closedby="any" aria-labelledby="punchDialogTitle">
+    <form method="dialog" class="punch-dialog-form">
+      <button type="submit" value="cancel" class="punch-close-btn" aria-label="Close punch dialog">×</button>
+      <div class="punch-dialog-badge">ATTENDANCE CLOCK</div>
+      <h1 id="punchDialogTitle" class="punch-dialog-title">Punch In or Punch Out?</h1>
+      <p class="punch-dialog-subtitle">Please select an action to record your attendance for today.</p>
+
+      <div class="punch-live-clock" aria-live="off">
+        <span id="dialogLiveTime" class="dialog-time-value">--</span>
+        <span id="dialogPeriodHint" class="dialog-period-pill">--</span>
+      </div>
+
+      <div class="punch-choice-row">
+        <button type="submit" value="punch-in" class="punch-choice-btn choice-in" autofocus>
+          <span class="choice-preview preview-in" aria-hidden="true"></span>
+          <span class="choice-label">Punch In</span>
+          <span class="choice-desc">Light Green</span>
+        </button>
+        <button type="submit" value="punch-out" class="punch-choice-btn choice-out">
+          <span class="choice-preview preview-out" aria-hidden="true"></span>
+          <span class="choice-label">Punch Out</span>
+          <span class="choice-desc">Dark Green</span>
+        </button>
+      </div>
+
+      <button type="submit" value="cancel" class="punch-view-only-btn">View Calendar Only</button>
+    </form>
+  </dialog>
+
+  <div id="stage" class="stage" aria-hidden="true">
+    <div class="spotlight" id="spot"></div>
+    <div class="ui" id="ui">Light: <span id="val">0.50</span></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-analytics.js";
+    import { getDatabase, ref, get, set, update, push, onValue } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDpqHR95s3v-OfHalhRp5e-o94ZflXHvMI",
+      authDomain: "punch-c7f36.firebaseapp.com",
+      databaseURL: "https://punch-c7f36-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "punch-c7f36",
+      storageBucket: "punch-c7f36.firebasestorage.app",
+      messagingSenderId: "22173402088",
+      appId: "1:22173402088:web:800eb6965581e78107da5d",
+      measurementId: "G-E9EM3Z8VJ5"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    isSupported().then((supported) => {
+      if (supported) getAnalytics(app);
+    }).catch(() => {});
+
+    const db = getDatabase(app);
+
+    window.firebaseDB = db;
+    window.firebaseRef = ref;
+    window.firebaseGet = get;
+    window.firebaseSet = set;
+    window.firebaseUpdate = update;
+    window.firebasePush = push;
+    window.firebaseOnValue = onValue;
+
+    window.dispatchEvent(new CustomEvent("firebase-ready"));
+  </script>
+</body>
+</html>

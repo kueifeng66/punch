@@ -708,11 +708,25 @@ class IosWheelPicker {
 
 /**
  * Normalizes a single day's Firebase or local record into:
- * { date, upperStatus: 'in'|'out'|null, lowerStatus: 'in'|'out'|null, records: [...] }
+ * {
+ *   date,
+ *   upperStatus: 'in'|'out'|null,
+ *   upperTimestamp: string|null,
+ *   lowerStatus: 'in'|'out'|null,
+ *   lowerTimestamp: string|null,
+ *   records: [...]
+ * }
  */
 function normalizeDayEntry(dateKey, raw) {
   if (!raw || typeof raw !== 'object') {
-    return { date: dateKey, upperStatus: null, lowerStatus: null, records: [] };
+    return {
+      date: dateKey,
+      upperStatus: null,
+      upperTimestamp: null,
+      lowerStatus: null,
+      lowerTimestamp: null,
+      records: [],
+    };
   }
 
   let recordsList = [];
@@ -729,9 +743,11 @@ function normalizeDayEntry(dateKey, raw) {
   }
 
   let upperStatus = raw.upperStatus || null;
+  let upperTimestamp = raw.upperTimestamp || null;
   let lowerStatus = raw.lowerStatus || null;
+  let lowerTimestamp = raw.lowerTimestamp || null;
 
-  // Derive authoritative upper/lower half status from chronological records when present
+  // Derive authoritative latest upper/lower half status and timestamp from chronological records
   recordsList.forEach((rec) => {
     const act = rec.action === 'out' || rec.type === 'Punch Out' ? 'out' : 'in';
     let isAM = rec.period === 'AM';
@@ -740,14 +756,21 @@ function normalizeDayEntry(dateKey, raw) {
       const hour = parseInt(timePart.split(':')[0], 10);
       if (!isNaN(hour)) isAM = hour < 12;
     }
-    if (isAM) upperStatus = act;
-    else lowerStatus = act;
+    if (isAM) {
+      upperStatus = act;
+      upperTimestamp = rec.timestamp;
+    } else {
+      lowerStatus = act;
+      lowerTimestamp = rec.timestamp;
+    }
   });
 
   return {
     date: dateKey,
     upperStatus,
+    upperTimestamp,
     lowerStatus,
+    lowerTimestamp,
     records: recordsList,
   };
 }
@@ -847,14 +870,18 @@ function recordPunch(action, customDate = getNow()) {
   const existing = state.punchData[dateKey] || {
     date: dateKey,
     upperStatus: null,
+    upperTimestamp: null,
     lowerStatus: null,
+    lowerTimestamp: null,
     records: [],
   };
   const updatedRecords = [...existing.records, { id: `local-${entry.createdAt}`, ...entry }];
   state.punchData[dateKey] = {
     date: dateKey,
     upperStatus: isBeforeNoon ? normalizedAction : existing.upperStatus,
+    upperTimestamp: isBeforeNoon ? timestamp : existing.upperTimestamp,
     lowerStatus: isBeforeNoon ? existing.lowerStatus : normalizedAction,
+    lowerTimestamp: isBeforeNoon ? existing.lowerTimestamp : timestamp,
     records: updatedRecords,
   };
 
@@ -961,17 +988,26 @@ function positionTooltip() {
   dom.tooltip.style.left = `${Math.max(8, rect.left - 2)}px`;
 }
 
+function extractTimePart(timestamp) {
+  if (!timestamp || typeof timestamp !== 'string') return '';
+  const parts = timestamp.trim().split(/\s+/);
+  return parts.length > 1 ? parts[1] : parts[0];
+}
+
+function formatTooltipSlot(prefix, status, timestamp) {
+  if (!status) return `${prefix}: —`;
+  const actionText = status === 'in' ? 'In' : 'Out';
+  const timeStr = extractTimePart(timestamp);
+  return timeStr ? `${prefix}: ${actionText} ${timeStr}` : `${prefix}: ${actionText}`;
+}
+
 function showDayTooltip(dateKey, y, m, d) {
   if (!dom.tooltip || document.querySelector('.card.flipped')) return;
   const holidayMeta = getHolidayMeta(y, m, d);
   const dayData = state.punchData[dateKey];
 
-  const upperText = dayData?.upperStatus
-    ? `▲ AM: ${dayData.upperStatus === 'in' ? 'Punch In' : 'Punch Out'}`
-    : '▲ AM: —';
-  const lowerText = dayData?.lowerStatus
-    ? `▼ PM: ${dayData.lowerStatus === 'in' ? 'Punch In' : 'Punch Out'}`
-    : '▼ PM: —';
+  const upperText = formatTooltipSlot('▲ AM', dayData?.upperStatus, dayData?.upperTimestamp);
+  const lowerText = formatTooltipSlot('▼ PM', dayData?.lowerStatus, dayData?.lowerTimestamp);
 
   dom.tooltip.innerHTML = '';
   const titleSpan = document.createElement('span');
@@ -1074,9 +1110,26 @@ function applyPunchDataToCalendar() {
   });
 }
 
+let lastFlipActionTime = 0;
+
 function closeAllFlippedCards() {
   document.querySelectorAll('.card.flipped').forEach((c) => c.classList.remove('flipped'));
   document.querySelector('.overlay')?.classList.remove('active');
+}
+
+function toggleCardFlip(card) {
+  const nowTs = performance.now();
+  // Prevent synthesized dblclick on iOS Safari from immediately reversing a touch double-tap
+  if (nowTs - lastFlipActionTime < 350) return;
+  lastFlipActionTime = nowTs;
+
+  hideTooltip();
+  const willOpen = !card.classList.contains('flipped');
+  closeAllFlippedCards();
+  if (willOpen) {
+    card.classList.add('flipped');
+    document.querySelector('.overlay')?.classList.add('active');
+  }
 }
 
 function setupCardFlipInteractions() {
@@ -1085,43 +1138,178 @@ function setupCardFlipInteractions() {
     overlay = document.createElement('div');
     overlay.className = 'overlay';
     document.body.appendChild(overlay);
-    overlay.addEventListener('click', () => closeAllFlippedCards());
+
+    const dismissOverlay = (e) => {
+      // Ignore ghost clicks synthesized immediately after a touch double-tap opens the overlay
+      if (performance.now() - lastFlipActionTime < 400) return;
+      if (e.type === 'touchend' && e.cancelable) e.preventDefault();
+      lastFlipActionTime = performance.now();
+      closeAllFlippedCards();
+    };
+    overlay.addEventListener('click', dismissOverlay);
+    overlay.addEventListener('touchend', dismissOverlay, { passive: false });
   }
 
   document.querySelectorAll('#calendar .card').forEach((card) => {
-    const toggleFlip = (e) => {
+    // Desktop mouse double-click
+    card.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.back-close-btn')) return;
       e.preventDefault();
       e.stopPropagation();
-      hideTooltip();
+      toggleCardFlip(card);
+    });
 
-      const willOpen = !card.classList.contains('flipped');
-      closeAllFlippedCards();
-      if (willOpen) {
-        card.classList.add('flipped');
-        overlay.classList.add('active');
+    // 1) TouchEvent double-tap recognizer (iPhone iOS Safari native touch + preventDefault)
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchStartTime = 0;
+    let touchMoved = false;
+    let lastTouchTapTime = 0;
+    let lastTouchTapX = 0;
+    let lastTouchTapY = 0;
+
+    card.addEventListener(
+      'touchstart',
+      (e) => {
+        if (!e.touches || e.touches.length !== 1) {
+          touchMoved = true;
+          lastTouchTapTime = 0;
+          return;
+        }
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchStartTime = performance.now();
+        touchMoved = false;
+      },
+      { passive: true }
+    );
+
+    card.addEventListener(
+      'touchmove',
+      (e) => {
+        if (touchMoved || !e.touches || e.touches.length !== 1) {
+          touchMoved = true;
+          return;
+        }
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+        if (Math.hypot(dx, dy) > 12) {
+          touchMoved = true;
+        }
+      },
+      { passive: true }
+    );
+
+    card.addEventListener(
+      'touchcancel',
+      () => {
+        touchMoved = true;
+      },
+      { passive: true }
+    );
+
+    card.addEventListener(
+      'touchend',
+      (e) => {
+        if (e.target.closest('.back-close-btn')) return;
+        if (touchMoved || !e.changedTouches || e.changedTouches.length !== 1) return;
+
+        const nowTs = performance.now();
+        if (nowTs - touchStartTime > 500) {
+          lastTouchTapTime = 0;
+          return;
+        }
+
+        const endX = e.changedTouches[0].clientX;
+        const endY = e.changedTouches[0].clientY;
+        const dt = nowTs - lastTouchTapTime;
+        const dist = Math.hypot(endX - lastTouchTapX, endY - lastTouchTapY);
+
+        if (dt >= 25 && dt <= 420 && dist <= 48) {
+          lastTouchTapTime = 0;
+          if (e.cancelable) e.preventDefault();
+          e.stopPropagation();
+          toggleCardFlip(card);
+        } else {
+          lastTouchTapTime = nowTs;
+          lastTouchTapX = endX;
+          lastTouchTapY = endY;
+        }
+      },
+      { passive: false }
+    );
+
+    // 2) PointerEvent touch/pen double-tap recognizer (modern iOS WebKit / iPadOS / touch browsers)
+    let ptrStartX = 0;
+    let ptrStartY = 0;
+    let ptrStartTime = 0;
+    let ptrMoved = false;
+    let lastPtrTapTime = 0;
+    let lastPtrTapX = 0;
+    let lastPtrTapY = 0;
+
+    card.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      if (!e.isPrimary) {
+        ptrMoved = true;
+        lastPtrTapTime = 0;
+        return;
       }
-    };
+      ptrStartX = e.clientX;
+      ptrStartY = e.clientY;
+      ptrStartTime = performance.now();
+      ptrMoved = false;
+    });
 
-    card.addEventListener('dblclick', toggleFlip);
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      if (ptrMoved) return;
+      if (Math.hypot(e.clientX - ptrStartX, e.clientY - ptrStartY) > 12) {
+        ptrMoved = true;
+      }
+    });
 
-    // Double-tap support for touch screens
-    let lastTap = 0;
-    card.addEventListener('touchend', (e) => {
-      if (e.target.closest('.back-close-btn, .punch-records-body')) return;
-      const nowTs = Date.now();
-      if (nowTs - lastTap > 0 && nowTs - lastTap < 320) {
-        lastTap = 0;
-        toggleFlip(e);
+    card.addEventListener('pointercancel', (e) => {
+      if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+        ptrMoved = true;
+      }
+    });
+
+    card.addEventListener('pointerup', (e) => {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      if (e.target.closest('.back-close-btn') || ptrMoved || !e.isPrimary) return;
+
+      const nowTs = performance.now();
+      if (nowTs - ptrStartTime > 500) {
+        lastPtrTapTime = 0;
+        return;
+      }
+
+      const dt = nowTs - lastPtrTapTime;
+      const dist = Math.hypot(e.clientX - lastPtrTapX, e.clientY - lastPtrTapY);
+
+      if (dt >= 25 && dt <= 420 && dist <= 48) {
+        lastPtrTapTime = 0;
+        e.stopPropagation();
+        toggleCardFlip(card);
       } else {
-        lastTap = nowTs;
+        lastPtrTapTime = nowTs;
+        lastPtrTapX = e.clientX;
+        lastPtrTapY = e.clientY;
       }
     });
 
     const closeBtn = card.querySelector('.back-close-btn');
-    closeBtn?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      closeAllFlippedCards();
-    });
+    if (closeBtn) {
+      const handleClose = (e) => {
+        if (e.type === 'touchend' && e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        lastFlipActionTime = performance.now();
+        closeAllFlippedCards();
+      };
+      closeBtn.addEventListener('click', handleClose);
+      closeBtn.addEventListener('touchend', handleClose, { passive: false });
+    }
   });
 }
 
@@ -1231,19 +1419,21 @@ function createCalendar(targetYear, targetMonth) {
 
     const backFooter = document.createElement('div');
     backFooter.className = 'back-footer';
-    backFooter.textContent = 'Double-click card or click outside to flip back';
+    backFooter.textContent = 'Double-tap / double-click or tap outside to flip back';
 
     backFace.append(backHeader, recordsBody, backFooter);
     innerCard.append(frontFace, backFace);
     card.appendChild(innerCard);
     dom.calendar.appendChild(card);
 
-    // Hover & weekday column highlight
+    // Hover & weekday column highlight (desktop fine pointers only)
     card.addEventListener('mouseenter', () => {
+      if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
       highlightWeekdayForDate(d, targetMonth, targetYear);
       showDayTooltip(dateKey, targetYear, targetMonth, d);
     });
     card.addEventListener('mouseleave', () => {
+      if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
       clearWeekdayHighlight();
       hideTooltip();
     });
@@ -1425,6 +1615,7 @@ function initPunchDialogAndButtons() {
 })();
 
 document.addEventListener('mousemove', (e) => {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   const cur = performance.now();
   if (cur - state.lastTrailTime < 45) return;
   state.lastTrailTime = cur;

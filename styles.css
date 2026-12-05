@@ -29,6 +29,7 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html {
@@ -46,6 +47,10 @@ body {
   color: var(--cream-text);
   overscroll-behavior: none;
   overflow-x: auto;
+}
+
+button {
+  touch-action: manipulation;
 }
 
 .app-layout {
@@ -787,6 +792,7 @@ dialog::backdrop {
   overflow: hidden;
 }
 
+.weekday:before,
 .weekday::before {
   content: "";
   position: absolute;
@@ -796,10 +802,12 @@ dialog::backdrop {
   pointer-events: none;
 }
 
-.weekday:hover {
-  background: linear-gradient(180deg, #5c321a 0%, #462412 50%, #341a0b 100%);
-  border-color: #9d5f35;
-  transform: translateY(-0.1rem);
+@media (hover: hover) and (pointer: fine) {
+  .weekday:hover {
+    background: linear-gradient(180deg, #5c321a 0%, #462412 50%, #341a0b 100%);
+    border-color: #9d5f35;
+    transform: translateY(-0.1rem);
+  }
 }
 
 .weekday.active-weekday {
@@ -826,9 +834,18 @@ dialog::backdrop {
   position: relative;
   z-index: 2;
   border-radius: 0.5rem;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.card:hover,
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    z-index: 80;
+  }
+}
+
 .card.active-card {
   z-index: 80;
 }
@@ -842,8 +859,10 @@ dialog::backdrop {
   height: 100%;
   border-radius: 0.5rem;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
   position: relative;
   transform: perspective(1000px) rotateY(0deg);
+  -webkit-transform: perspective(1000px) rotateY(0deg);
   transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -853,7 +872,9 @@ dialog::backdrop {
   left: 50%;
   width: min(32rem, 90vw);
   height: min(26rem, 76vh);
+  height: min(26rem, 76dvh);
   transform: translate(-50%, -50%) perspective(1000px) rotateY(180deg);
+  -webkit-transform: translate(-50%, -50%) perspective(1000px) rotateY(180deg);
   z-index: 250;
 }
 
@@ -865,6 +886,8 @@ dialog::backdrop {
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   z-index: 150;
+  touch-action: manipulation;
+  cursor: pointer;
 }
 
 .overlay.active {
@@ -884,6 +907,8 @@ dialog::backdrop {
   box-sizing: border-box;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
   box-shadow: 0 0.2rem 0.45rem rgba(0, 0, 0, 0.35);
   overflow: hidden;
 }
@@ -892,6 +917,8 @@ dialog::backdrop {
 .card-face.day {
   --upper-fill: #ffffff;
   --lower-fill: #ffffff;
+  transform: rotateY(0deg) translateZ(1px);
+  -webkit-transform: rotateY(0deg) translateZ(1px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -907,7 +934,17 @@ dialog::backdrop {
     var(--lower-fill) 50%,
     var(--lower-fill) 100%
   );
-  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease,
+    visibility 0s linear 0.08s;
+}
+
+.card.flipped .card-face.day {
+  pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s linear 0.08s;
 }
 
 /* Upper / Lower Half Punch Status Classes */
@@ -979,12 +1016,19 @@ dialog::backdrop {
   border-color: #944623;
 }
 
-.card:not(.flipped) .card-face.day:hover,
-.card:not(.flipped) .card-face.day.active-day {
-  transform: scale(1.55);
-  box-shadow: 0 0.5rem 1.2rem rgba(0, 0, 0, 0.5), 0 0 0.9rem rgba(230, 160, 60, 0.65);
-  border-color: var(--gold-accent);
-  z-index: 80;
+@media (hover: hover) and (pointer: fine) {
+  .card:not(.flipped) .card-face.day:hover {
+    transform: rotateY(0deg) translateZ(1px) scale(1.55);
+    -webkit-transform: rotateY(0deg) translateZ(1px) scale(1.55);
+    box-shadow: 0 0.5rem 1.2rem rgba(0, 0, 0, 0.5), 0 0 0.9rem rgba(230, 160, 60, 0.65);
+    border-color: var(--gold-accent);
+    z-index: 80;
+  }
+}
+
+.card:not(.flipped) .card-face.day:active {
+  transform: rotateY(0deg) translateZ(1px) scale(0.95);
+  -webkit-transform: rotateY(0deg) translateZ(1px) scale(0.95);
 }
 
 /* Day Number & Lunar Subtitle Typography + Contrast Protection */
@@ -1066,12 +1110,14 @@ dialog::backdrop {
   animation: breathing-glow 3s ease-in-out infinite;
 }
 
-.card:not(.flipped) .card-face.day.today:hover,
-.card:not(.flipped) .card-face.day.today.active-day {
-  transform: scale(1.55);
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: 0 0.5rem 1.3rem rgba(0, 0, 0, 0.5), 0 0 1.1rem rgba(255, 140, 80, 0.65);
+@media (hover: hover) and (pointer: fine) {
+  .card:not(.flipped) .card-face.day.today:hover {
+    transform: rotateY(0deg) translateZ(1px) scale(1.55);
+    -webkit-transform: rotateY(0deg) translateZ(1px) scale(1.55);
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: 0 0.5rem 1.3rem rgba(0, 0, 0, 0.5), 0 0 1.1rem rgba(255, 140, 80, 0.65);
+  }
 }
 
 @keyframes breathing-glow {
@@ -1145,7 +1191,9 @@ dialog::backdrop {
    ========================================================================== */
 
 .card-face.back {
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(1px);
+  -webkit-transform: rotateY(180deg) translateZ(1px);
+  pointer-events: none;
   background: linear-gradient(165deg var(--in-oklab), #fffdf9 0%, #f8efe0 100%);
   border: 0.2rem solid var(--wood-border);
   border-radius: 0.9rem;
@@ -1156,6 +1204,11 @@ dialog::backdrop {
   flex-direction: column;
   color: #241208;
   cursor: default;
+  touch-action: manipulation;
+}
+
+.card.flipped .card-face.back {
+  pointer-events: auto;
 }
 
 .back-header {
@@ -1175,19 +1228,30 @@ dialog::backdrop {
 }
 
 .back-close-btn {
-  width: 2.4rem;
-  height: 2.4rem;
+  position: relative;
+  width: 2.8rem;
+  height: 2.8rem;
   border-radius: 50%;
   border: 0.1rem solid rgba(255, 230, 185, 0.45);
   background: rgba(255, 255, 255, 0.1);
   color: #fff6e2;
-  font-size: 1.5rem;
+  font-size: 1.6rem;
   font-weight: bold;
   line-height: 1;
   cursor: pointer;
+  touch-action: manipulation;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Extend touch target to >= 44x44px on coarse pointers (iPhone) */
+@media (pointer: coarse) {
+  .back-close-btn::after {
+    content: "";
+    position: absolute;
+    inset: -1rem;
+  }
 }
 
 .back-close-btn:hover {
@@ -1199,8 +1263,9 @@ dialog::backdrop {
   flex: 1;
   padding: 1rem 1.1rem;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  touch-action: pan-y;
+  touch-action: pan-y manipulation;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
@@ -1295,8 +1360,9 @@ dialog::backdrop {
 
 .tooltip {
   white-space: pre-line;
+  width: max-content;
   min-width: 10.6rem;
-  max-width: 20rem;
+  max-width: min(26rem, 92vw);
   font-size: 1.2rem;
   text-align: left;
   font-weight: 700;
@@ -1306,7 +1372,7 @@ dialog::backdrop {
   -webkit-backdrop-filter: blur(10px);
   border: 0.12rem solid #7a4627;
   color: #fff8eb;
-  padding: 0.7rem 0.8rem;
+  padding: 0.7rem 0.85rem;
   display: none;
   z-index: 120;
   border-radius: 0.7rem;
@@ -1323,9 +1389,10 @@ dialog::backdrop {
 
 .tooltip-status {
   font-size: 1.15rem;
-  line-height: 1.4;
+  line-height: 1.45;
   display: block;
   color: #fff6e2;
+  font-variant-numeric: tabular-nums;
 }
 
 .tooltip-hint {
@@ -1452,11 +1519,69 @@ dialog::backdrop {
 
 @media (max-width: 480px) {
   .app-layout {
+    flex-direction: column;
+    gap: 0.5rem;
+    padding:
+      max(0.6rem, env(safe-area-inset-top, 0px))
+      max(0.4rem, env(safe-area-inset-right, 0px))
+      max(0.8rem, env(safe-area-inset-bottom, 0px))
+      max(0.4rem, env(safe-area-inset-left, 0px));
+  }
+
+  .picker-container {
+    width: 31.88rem;
+    max-width: 96vw;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.35rem;
-    padding: 0.4rem;
+    align-items: stretch;
+    padding: 0.35rem;
+  }
+
+  .display,
+  #header,
+  .punch-panel {
+    width: 100%;
+    margin: 0;
+  }
+
+  #header {
+    height: auto;
+    min-height: 10.6rem;
+  }
+
+  .legend-card {
+    padding: 0.35rem 0.4rem;
+    gap: 0.2rem;
+  }
+
+  .legend-slot {
+    display: none;
+  }
+
+  .sidebar-punch-btn {
+    height: 2.9rem;
+    font-size: 1.15rem;
   }
 
   .punch-choice-row {
     grid-template-columns: 1fr;
+  }
+
+  .tooltip,
+  .ui {
+    display: none !important;
+  }
+
+  .toast {
+    bottom: max(1.2rem, env(safe-area-inset-bottom, 0px));
+    white-space: normal;
+    text-align: center;
+    border-radius: 1.1rem;
+    padding: 0.75rem 1.2rem;
+    font-size: 1.2rem;
+    line-height: 1.35;
+    width: max-content;
+    max-width: 90vw;
   }
 }
